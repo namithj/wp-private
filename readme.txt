@@ -8,7 +8,7 @@ Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Hide part of a post or page from logged-out visitors and show a login form or login link in its place. A Protected content block or one shortcode, no setup.
+Hide part of a post or page from logged-out visitors and show a login form or link in its place. Use a block or a shortcode, no setup.
 
 == Description ==
 
