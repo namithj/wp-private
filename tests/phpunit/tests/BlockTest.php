@@ -96,4 +96,132 @@ class BlockTest extends WPP_Test_Case {
 		$this->assertFalse( wp_style_is( 'wp-private-blocks-editor-style', 'enqueued' ) );
 		$this->assertFalse( wp_style_is( 'wp-private-blocks-editor-style', 'registered' ) );
 	}
+
+	/**
+	 * Post content with one footnote inside the block and one outside.
+	 *
+	 * @return int Post ID.
+	 */
+	private function footnote_post() {
+		$content = '<!-- wp:wp-private/protected --><!-- wp:paragraph --><p>SECRET<sup data-fn="fn1" class="fn"><a href="#fn1" id="fn1-link">1</a></sup></p><!-- /wp:paragraph --><!-- /wp:wp-private/protected --><!-- wp:paragraph --><p>Open<sup data-fn="fn2" class="fn"><a href="#fn2" id="fn2-link">2</a></sup></p><!-- /wp:paragraph --><!-- wp:footnotes /-->';
+		$post_id = self::factory()->post->create(
+			[
+				'post_status'  => 'publish',
+				'post_content' => $content,
+			]
+		);
+		$notes   = [
+			[
+				'id'      => 'fn1',
+				'content' => 'FN-HIDDEN',
+			],
+			[
+				'id'      => 'fn2',
+				'content' => 'FN-OPEN',
+			],
+		];
+		update_post_meta( $post_id, 'footnotes', wp_json_encode( $notes ) );
+		return $post_id;
+	}
+
+	/**
+	 * Render the post through the_content on the front end.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private function render_post( $post_id ) {
+		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $GLOBALS['post'] );
+		$out = apply_filters( 'the_content', $GLOBALS['post']->post_content );
+		wp_reset_postdata();
+		return $out;
+	}
+
+	/**
+	 * Footnote text for a reference inside the block is not printed to visitors.
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_hidden_on_front_end_for_visitor() {
+		$out = $this->render_post( $this->footnote_post() );
+		$this->assertStringNotContainsString( 'FN-HIDDEN', $out );
+		$this->assertStringContainsString( 'FN-OPEN', $out );
+	}
+
+	/**
+	 * Anonymous REST does not return the hidden footnote.
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_hidden_in_rest() {
+		// Core exposes the meta only for post types that support custom fields, as a site's theme or plugin may enable.
+		add_post_type_support( 'post', 'custom-fields' );
+		register_block_core_footnotes_post_meta();
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$post_id                   = $this->footnote_post();
+		$data                      = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id ) )->get_data();
+		$json                      = wp_json_encode( $data['meta'] ?? [] );
+		unregister_meta_key( 'post', 'footnotes', 'post' );
+		remove_post_type_support( 'post', 'custom-fields' );
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$this->assertStringNotContainsString( 'FN-HIDDEN', $json );
+		$this->assertStringContainsString( 'FN-OPEN', $json );
+	}
+
+	/**
+	 * A user who may see the block gets every footnote.
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_shown_to_allowed_user() {
+		$post_id = $this->footnote_post();
+		$this->login_as();
+		$out = $this->render_post( $post_id );
+		$this->assertStringContainsString( 'FN-HIDDEN', $out );
+		$this->assertStringContainsString( 'FN-OPEN', $out );
+	}
+
+	/**
+	 * A blocked user does not get the hidden footnote.
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_hidden_from_blocked_user() {
+		$post_id = $this->footnote_post();
+		$id      = $this->login_as();
+		$this->store( [ 'blocked_users' => [ (string) $id ] ] );
+		$out = $this->render_post( $post_id );
+		$this->assertStringNotContainsString( 'FN-HIDDEN', $out );
+		$this->assertStringContainsString( 'FN-OPEN', $out );
+	}
+
+	/**
+	 * Someone who can edit the post gets the full meta (the editor saves it back).
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_full_for_editor() {
+		$post_id = $this->footnote_post();
+		$this->login_as( 'editor' );
+		$meta = get_post_meta( $post_id, 'footnotes', true );
+		$this->assertStringContainsString( 'FN-HIDDEN', $meta );
+		$this->assertStringContainsString( 'FN-OPEN', $meta );
+	}
+
+	/**
+	 * A post without the block keeps its footnote meta untouched.
+	 *
+	 * @return void
+	 */
+	public function test_footnotes_untouched_without_block() {
+		$post_id = self::factory()->post->create(
+			[
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:paragraph --><p>Open<sup data-fn="fn1">1</sup></p><!-- /wp:paragraph -->',
+			]
+		);
+		update_post_meta( $post_id, 'footnotes', '[{"id":"fn1","content":"FN-HIDDEN"}]' );
+		$this->assertStringContainsString( 'FN-HIDDEN', get_post_meta( $post_id, 'footnotes', true ) );
+	}
 }

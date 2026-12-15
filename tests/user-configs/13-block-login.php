@@ -12,6 +12,7 @@ return [
 	'slug'        => '13-block-login',
 	'title'       => '2.x site with the Protected content block',
 	'version'     => '2.x',
+	'since'       => '2.1.0',
 	'site'        => [ 'theme' => 'wpp-test-block' ],
 	'users'       => [
 		'admin'   => 'administrator',

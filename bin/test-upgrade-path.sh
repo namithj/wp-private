@@ -86,6 +86,8 @@ done
 
 for slug in "${slugs[@]}"; do
 	version="$(grep -m1 "'version'" "tests/user-configs/${slug}.php" | sed "s/.*=> *'\([^']*\)'.*/\1/")"
+	# 2.x configs are fresh-2.x sites with no legacy data (01 runs in the first2x phase below); S14 covers them.
+	[[ "${version}" == "2.x" ]] && continue
 	# 1.4 and 1.5 do not run on PHP 8.x: their data is written under the 1.6.1 files and their output is not captured.
 	old_file="${LEGACY}/${version}/wp-private.php"
 	export WPP_CAPTURE=1
@@ -120,6 +122,12 @@ if [[ -f "${PREV_FILE}" && ( $# -eq 0 || "${WPP_S14:-0}" == "1" ) ]]; then
 	prev_slugs=("${slugs[@]}")
 	prev_slugs+=("01-fresh-default")
 	for slug in "${prev_slugs[@]}"; do
+		# A config introduced after the previous release has nothing to upgrade from.
+		since="$(grep -m1 "'since'" "tests/user-configs/${slug}.php" | sed "s/.*=> *'\([^']*\)'.*/\1/")"
+		if [[ -n "${since}" && "$(printf '%s\n%s\n' "${since}" "${PREV_VERSION}" | sort -V | tail -1)" != "${PREV_VERSION}" ]]; then
+			echo "${slug} S14 skipped (since ${since}, newer than ${PREV_VERSION})"
+			continue
+		fi
 		unset WP_TESTS_SKIP_INSTALL
 		export WPP_CAPTURE=1
 		out="$(WPP_NO_DEV_AUTOLOAD=1 WPP_PHASE=prevold WPP_PLUGIN_FILE="${PREV_FILE}" "${PHP}" .cache/phpunit-tools/vendor/phpunit/phpunit/phpunit --bootstrap tests/phpunit/bootstrap-user-configs.php --group upgrade-path --colors=never --filter "/::test_phase with data set \"${slug}\"\$/" 2>&1)"

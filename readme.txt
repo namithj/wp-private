@@ -2,7 +2,7 @@
 Contributors: namithjawahar
 Tags: content restriction, members only, login, block, private content
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 2.1.0
 License: GPLv2 or later
@@ -155,7 +155,7 @@ Please do not post it in the support forum. Email security@smartlogix.co.in. A p
 == Changelog ==
 
 = 2.1.0 =
-New: a Protected content block for the block editor. Same prompt as the [protected] shortcode; shortcodes are unchanged.
+New: a Protected content block for the block editor. Same prompt as the [protected] shortcode; shortcodes are unchanged. Footnotes inside the block are hidden with it. Tested with WordPress 7.2.
 
 = 2.0.0 =
 A maintenance release after a long gap. The login form now appears inside the post where the hidden part is. Protected content works immediately after activation. Login links return you to the post. Settings are sanitised. Requires WordPress 6.8 and PHP 7.4. Your `[protected]` shortcodes are unchanged and your settings are moved to a new format automatically; going back to 1.6.1 afterwards is not supported.
