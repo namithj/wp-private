@@ -113,10 +113,15 @@ fi
 PREV_VERSION="${WPP_PREV_VERSION:-2.0.0}"
 PREV_FILE="${PWD}/tests/fixtures/legacy/${PREV_VERSION}/wp-private.php"
 if [[ -f "${PREV_FILE}" && ( $# -eq 0 || "${WPP_S14:-0}" == "1" ) ]]; then
-	if [[ ! -x .cache/phpunit-tools/vendor/bin/phpunit ]]; then
+	# Resolved for the oldest supported PHP so one install runs on every PHP in the matrix.
+	tools_json='{"require":{"phpunit/phpunit":"^9.6"},"config":{"platform":{"php":"7.4.0"}}}'
+	if [[ ! -x .cache/phpunit-tools/vendor/bin/phpunit || "$(cat .cache/phpunit-tools/composer.json 2>/dev/null)" != "${tools_json}" ]]; then
+		rm -rf .cache/phpunit-tools
 		mkdir -p .cache/phpunit-tools
-		printf '%s\n' '{"require":{"phpunit/phpunit":"^9.6"},"config":{"platform":{"php":"8.2.0"}}}' > .cache/phpunit-tools/composer.json
-		(cd .cache/phpunit-tools && composer install -q --no-interaction) || { echo "Could not install PHPUnit for S14." >&2; exit 1; }
+		printf '%s\n' "${tools_json}" > .cache/phpunit-tools/composer.json
+		# Under `composer test:upgrade` vendor/bin is first on PATH, and vendor/bin/composer (a Strauss dependency,
+		# installed for PHP 8.2) cannot run on older PHP. COMPOSER_BINARY is the Composer that started the script.
+		(cd .cache/phpunit-tools && "${PHP}" "${COMPOSER_BINARY:-$(command -v composer)}" install -q --no-interaction) || { echo "Could not install PHPUnit for S14." >&2; exit 1; }
 	fi
 	export WPP_PREV_VERSION="${PREV_VERSION}"
 	prev_slugs=("${slugs[@]}")
